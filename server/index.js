@@ -16,8 +16,11 @@ var io = require("socket.io")(server, {
 // middle ware
 app.use(express.json());
 
-const DB =
-  "mongodb+srv://<user>:<password>@cluster0.example.mongodb.net/?appName=Cluster0";
+const DB = process.env.MONGODB_URI;
+if (!DB) {
+  console.error("MONGODB_URI is not set. Copy .env.example to .env and fill it in.");
+  process.exit(1);
+}
 
 io.on("connection", (socket) => {
   console.log("connected!");
