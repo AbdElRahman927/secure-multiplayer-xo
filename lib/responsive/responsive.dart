@@ -11,6 +11,7 @@ class Responsive extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: ConstrainedBox(
+        
         constraints: const BoxConstraints(
           maxWidth: 600,
         ),

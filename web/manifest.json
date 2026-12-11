@@ -1,6 +1,6 @@
 {
-    "name": "mp_tictactoe",
-    "short_name": "mp_tictactoe",
+    "name": "tic_tac_toe_nodejs",
+    "short_name": "tic_tac_toe_nodejs",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

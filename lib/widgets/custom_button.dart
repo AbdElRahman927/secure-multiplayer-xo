@@ -15,12 +15,13 @@ class CustomButton extends StatelessWidget {
     final width = MediaQuery.of(context).size.width;
 
     return Container(
-      decoration: const BoxDecoration(
-        boxShadow: [
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(50),
+        boxShadow: const [
           BoxShadow(
             color: Colors.blue,
             blurRadius: 5,
-            spreadRadius: 0,
+            spreadRadius: 3,
           )
         ],
       ),
@@ -29,10 +30,12 @@ class CustomButton extends StatelessWidget {
         child: Text(
           text,
           style: const TextStyle(
+            color: Colors.white,
             fontSize: 16,
           ),
         ),
         style: ElevatedButton.styleFrom(
+          backgroundColor: Colors.blue,
           minimumSize: Size(
             width,
             50,

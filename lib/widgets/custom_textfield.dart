@@ -16,12 +16,14 @@ class CustomTextField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(
-        boxShadow: [
+      decoration: BoxDecoration(
+        shape: BoxShape.rectangle,
+        borderRadius: BorderRadius.circular(50),
+        boxShadow: const [
           BoxShadow(
             color: Colors.blue,
             blurRadius: 5,
-            spreadRadius: 2,
+            spreadRadius: 3,
           )
         ],
       ),
@@ -29,6 +31,10 @@ class CustomTextField extends StatelessWidget {
         readOnly: isReadOnly,
         controller: controller,
         decoration: InputDecoration(
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(50),
+            borderSide: BorderSide.none,
+          ),
           fillColor: bgColor,
           filled: true,
           hintText: hintText,

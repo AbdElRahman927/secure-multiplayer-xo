@@ -19,20 +19,23 @@ class MainMenuScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Responsive(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            CustomButton(
-              onTap: () => createRoom(context),
-              text: 'Create Room',
-            ),
-            const SizedBox(height: 20),
-            CustomButton(
-              onTap: () => joinRoom(context),
-              text: 'Join Room',
-            ),
-          ],
+      body: Container(
+        padding: const EdgeInsets.all(10),
+        child: Responsive(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              CustomButton(
+                onTap: () => createRoom(context),
+                text: 'Create Room',
+              ),
+              const SizedBox(height: 30),
+              CustomButton(
+                onTap: () => joinRoom(context),
+                text: 'Join Room',
+              ),
+            ],
+          ),
         ),
       ),
     );

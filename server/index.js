@@ -7,13 +7,17 @@ const app = express();
 const port = process.env.PORT || 3000;
 var server = http.createServer(app);
 const Room = require("./models/room");
-var io = require("socket.io")(server);
-
+var io = require("socket.io")(server, {
+  cors: {
+    origin: "*", // Allow all origins for development
+    methods: ["GET", "POST"]
+  }
+});
 // middle ware
 app.use(express.json());
 
 const DB =
-  "mongodb+srv://rivaan:test123@cluster0.rmhtu.mongodb.net/myFirstDatabase?retryWrites=true&w=majority";
+  "mongodb+srv://<user>:<password>@cluster0.example.mongodb.net/?appName=Cluster0";
 
 io.on("connection", (socket) => {
   console.log("connected!");

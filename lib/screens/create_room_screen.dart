@@ -60,9 +60,7 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
               ),
               SizedBox(height: size.height * 0.045),
               CustomButton(
-                  onTap: () => _socketMethods.createRoom(
-                        _nameController.text,
-                      ),
+                  onTap: () => _socketMethods.createRoom(_nameController.text),
                   text: 'Create'),
             ],
           ),
