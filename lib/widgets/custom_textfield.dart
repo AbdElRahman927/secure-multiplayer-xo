@@ -7,11 +7,11 @@ class CustomTextField extends StatelessWidget {
   final String hintText;
   final bool isReadOnly;
   const CustomTextField({
-    Key? key,
+    super.key,
     required this.controller,
     required this.hintText,
     this.isReadOnly = false,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -20,11 +20,7 @@ class CustomTextField extends StatelessWidget {
         shape: BoxShape.rectangle,
         borderRadius: BorderRadius.circular(50),
         boxShadow: const [
-          BoxShadow(
-            color: Colors.blue,
-            blurRadius: 5,
-            spreadRadius: 3,
-          )
+          BoxShadow(color: Colors.blue, blurRadius: 5, spreadRadius: 3),
         ],
       ),
       child: TextField(

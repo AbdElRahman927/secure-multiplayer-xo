@@ -3,10 +3,11 @@ import 'package:mp_tictactoe/responsive/responsive.dart';
 import 'package:mp_tictactoe/screens/create_room_screen.dart';
 import 'package:mp_tictactoe/screens/join_room_screen.dart';
 import 'package:mp_tictactoe/widgets/custom_button.dart';
+import 'package:mp_tictactoe/widgets/server_status.dart';
 
 class MainMenuScreen extends StatelessWidget {
   static String routeName = '/main-menu';
-  const MainMenuScreen({Key? key}) : super(key: key);
+  const MainMenuScreen({super.key});
 
   void createRoom(BuildContext context) {
     Navigator.pushNamed(context, CreateRoomScreen.routeName);
@@ -30,10 +31,9 @@ class MainMenuScreen extends StatelessWidget {
                 text: 'Create Room',
               ),
               const SizedBox(height: 30),
-              CustomButton(
-                onTap: () => joinRoom(context),
-                text: 'Join Room',
-              ),
+              CustomButton(onTap: () => joinRoom(context), text: 'Join Room'),
+              const SizedBox(height: 40),
+              const ServerStatusText(),
             ],
           ),
         ),

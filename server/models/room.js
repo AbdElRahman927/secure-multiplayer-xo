@@ -6,6 +6,7 @@ const roomSchema = new mongoose.Schema({
     type: Number,
     default: 2,
   },
+  // Points a player needs to win the whole game.
   maxRounds: {
     type: Number,
     default: 6,
@@ -24,6 +25,11 @@ const roomSchema = new mongoose.Schema({
   turnIndex: {
     type: Number,
     default: 0,
+  },
+  // The 9 cells of the board, row by row: "", "X" or "O".
+  board: {
+    type: [String],
+    default: () => Array(9).fill(""),
   },
 });
 

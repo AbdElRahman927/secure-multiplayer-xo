@@ -2,125 +2,212 @@
 const express = require("express");
 const http = require("http");
 const mongoose = require("mongoose");
-
-const app = express();
-const port = process.env.PORT || 3000;
-var server = http.createServer(app);
+const { Server } = require("socket.io");
 const Room = require("./models/room");
-var io = require("socket.io")(server, {
-  cors: {
-    origin: "*", // Allow all origins for development
-    methods: ["GET", "POST"]
-  }
-});
-// middle ware
-app.use(express.json());
+const {
+  findWinner,
+  isBoardFull,
+  isValidCellIndex,
+  cleanNickname,
+} = require("./game");
 
+const port = process.env.PORT || 3000;
 const DB = process.env.MONGODB_URI;
 if (!DB) {
   console.error("MONGODB_URI is not set. Copy .env.example to .env and fill it in.");
   process.exit(1);
 }
 
+const app = express();
+app.use(express.json());
+
+// Simple endpoints so a browser or the host's health check can see the server is up.
+app.get("/", (req, res) => {
+  res.send("Tic-tac-toe server is running.");
+});
+app.get("/health", (req, res) => {
+  res.json({ status: "ok", database: mongoose.connection.readyState === 1 });
+});
+
+const server = http.createServer(app);
+const io = new Server(server, {
+  cors: {
+    origin: process.env.CORS_ORIGIN || "*",
+    methods: ["GET", "POST"],
+  },
+});
+
+// Plain copy of a room document, taken at the moment it is sent.
+const snapshot = (room) => JSON.parse(JSON.stringify(room));
+
+// Runs room updates one at a time, so two fast taps can't both read the same old board.
+const roomQueues = new Map();
+function withRoomLock(roomId, task) {
+  const previous = roomQueues.get(roomId) || Promise.resolve();
+  const current = previous.catch(() => {}).then(task);
+  roomQueues.set(roomId, current);
+  current
+    .catch(() => {})
+    .finally(() => {
+      if (roomQueues.get(roomId) === current) roomQueues.delete(roomId);
+    });
+  return current;
+}
+
+// Ends a room when a player leaves or disconnects, and tells the other player.
+async function leaveRoom(socket) {
+  const roomId = socket.data.roomId;
+  if (!roomId) return;
+  socket.data.roomId = undefined;
+  socket.leave(roomId);
+  await withRoomLock(roomId, async () => {
+    const room = await Room.findByIdAndDelete(roomId);
+    if (room) {
+      socket.to(roomId).emit("opponentLeft", "Your opponent left the game.");
+    }
+  });
+}
+
 io.on("connection", (socket) => {
-  console.log("connected!");
-  socket.on("createRoom", async ({ nickname }) => {
-    console.log(nickname);
+  socket.on("createRoom", async ({ nickname } = {}) => {
+    nickname = cleanNickname(nickname);
+    if (!nickname) {
+      socket.emit("errorOccurred", "Please enter a nickname.");
+      return;
+    }
     try {
-      // room is created
-      let room = new Room();
-      let player = {
+      await leaveRoom(socket);
+      const room = new Room();
+      const player = {
         socketID: socket.id,
         nickname,
         playerType: "X",
       };
       room.players.push(player);
       room.turn = player;
-      room = await room.save();
-      console.log(room);
-      const roomId = room._id.toString();
+      await room.save();
 
+      const roomId = room._id.toString();
       socket.join(roomId);
-      // io -> send data to everyone
-      // socket -> sending data to yourself
-      io.to(roomId).emit("createRoomSuccess", room);
+      socket.data.roomId = roomId;
+      socket.emit("createRoomSuccess", snapshot(room));
     } catch (e) {
-      console.log(e);
+      console.error("createRoom failed:", e);
+      socket.emit("errorOccurred", "Could not create the room. Please try again.");
     }
   });
 
-  socket.on("joinRoom", async ({ nickname, roomId }) => {
+  socket.on("joinRoom", async ({ nickname, roomId } = {}) => {
+    nickname = cleanNickname(nickname);
+    roomId = String(roomId ?? "").trim();
+    if (!nickname) {
+      socket.emit("errorOccurred", "Please enter a nickname.");
+      return;
+    }
+    if (!/^[0-9a-fA-F]{24}$/.test(roomId)) {
+      socket.emit("errorOccurred", "Please enter a valid room ID.");
+      return;
+    }
     try {
-      if (!roomId.match(/^[0-9a-fA-F]{24}$/)) {
-        socket.emit("errorOccurred", "Please enter a valid room ID.");
-        return;
-      }
-      let room = await Room.findById(roomId);
+      await withRoomLock(roomId, async () => {
+        const room = await Room.findById(roomId);
+        if (!room) {
+          socket.emit("errorOccurred", "Room not found. Check the ID and try again.");
+          return;
+        }
+        if (!room.isJoin) {
+          socket.emit("errorOccurred", "The game is in progress, try again later.");
+          return;
+        }
+        if (room.players.some((p) => p.socketID === socket.id)) {
+          socket.emit("errorOccurred", "You are already in this room.");
+          return;
+        }
 
-      if (room.isJoin) {
-        let player = {
+        await leaveRoom(socket);
+        room.players.push({
           nickname,
           socketID: socket.id,
           playerType: "O",
-        };
-        socket.join(roomId);
-        room.players.push(player);
+        });
         room.isJoin = false;
-        room = await room.save();
-        io.to(roomId).emit("joinRoomSuccess", room);
-        io.to(roomId).emit("updatePlayers", room.players);
-        io.to(roomId).emit("updateRoom", room);
-      } else {
-        socket.emit(
-          "errorOccurred",
-          "The game is in progress, try again later."
-        );
-      }
-    } catch (e) {
-      console.log(e);
-    }
-  });
+        await room.save();
 
-  socket.on("tap", async ({ index, roomId }) => {
-    try {
-      let room = await Room.findById(roomId);
-
-      let choice = room.turn.playerType; // x or o
-      if (room.turnIndex == 0) {
-        room.turn = room.players[1];
-        room.turnIndex = 1;
-      } else {
-        room.turn = room.players[0];
-        room.turnIndex = 0;
-      }
-      room = await room.save();
-      io.to(roomId).emit("tapped", {
-        index,
-        choice,
-        room,
+        socket.join(roomId);
+        socket.data.roomId = roomId;
+        const data = snapshot(room);
+        socket.emit("joinRoomSuccess", data);
+        io.to(roomId).emit("updateRoom", data);
       });
     } catch (e) {
-      console.log(e);
+      console.error("joinRoom failed:", e);
+      socket.emit("errorOccurred", "Could not join the room. Please try again.");
     }
   });
 
-  socket.on("winner", async ({ winnerSocketId, roomId }) => {
+  socket.on("tap", async ({ index, roomId } = {}) => {
+    if (!isValidCellIndex(index) || roomId !== socket.data.roomId) return;
     try {
-      let room = await Room.findById(roomId);
-      let player = room.players.find(
-        (playerr) => playerr.socketID == winnerSocketId
-      );
-      player.points += 1;
-      room = await room.save();
+      await withRoomLock(roomId, async () => {
+        const room = await Room.findById(roomId);
+        // Ignore taps that are not allowed: game not started, not your turn, cell taken.
+        if (!room || room.isJoin) return;
+        if (room.turn?.socketID !== socket.id) return;
+        if (room.board[index] !== "") return;
 
-      if (player.points >= room.maxRounds) {
-        io.to(roomId).emit("endGame", player);
-      } else {
-        io.to(roomId).emit("pointIncrease", player);
-      }
+        const choice = room.turn.playerType; // X or O
+        room.board.set(index, choice);
+        room.turnIndex = room.turnIndex === 0 ? 1 : 0;
+        room.turn = room.players[room.turnIndex];
+
+        const winnerType = findWinner(room.board);
+        const roundOver = winnerType !== null || isBoardFull(room.board);
+        if (!roundOver) {
+          await room.save();
+          io.to(roomId).emit("tapped", { index, choice, room: snapshot(room) });
+          return;
+        }
+
+        const winner = winnerType
+          ? room.players.find((p) => p.playerType === winnerType)
+          : null;
+        if (winner) winner.points += 1;
+        // Show everyone the finished board first.
+        io.to(roomId).emit("tapped", { index, choice, room: snapshot(room) });
+
+        if (winner && winner.points >= room.maxRounds) {
+          io.to(roomId).emit("endGame", {
+            winner: snapshot(winner),
+            room: snapshot(room),
+          });
+          await Room.findByIdAndDelete(roomId);
+          for (const s of await io.in(roomId).fetchSockets()) {
+            s.data.roomId = undefined;
+            s.leave(roomId);
+          }
+          return;
+        }
+
+        // Start the next round with an empty board.
+        room.board = Array(9).fill("");
+        room.currentRound += 1;
+        await room.save();
+        io.to(roomId).emit("roundOver", {
+          winner: winner ? winner.nickname : null,
+          room: snapshot(room),
+        });
+      });
     } catch (e) {
-      console.log(e);
+      console.error("tap failed:", e);
     }
+  });
+
+  socket.on("leaveRoom", () => {
+    leaveRoom(socket).catch((e) => console.error("leaveRoom failed:", e));
+  });
+
+  socket.on("disconnect", () => {
+    leaveRoom(socket).catch((e) => console.error("disconnect cleanup failed:", e));
   });
 });
 
@@ -130,7 +217,7 @@ mongoose
     console.log("Connection successful!");
   })
   .catch((e) => {
-    console.log(e);
+    console.error("MongoDB connection failed:", e.message);
   });
 
 server.listen(port, "0.0.0.0", () => {

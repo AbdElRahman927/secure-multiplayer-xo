@@ -8,7 +8,7 @@ import 'package:provider/provider.dart';
 
 class GameScreen extends StatefulWidget {
   static String routeName = '/game';
-  const GameScreen({Key? key}) : super(key: key);
+  const GameScreen({super.key});
 
   @override
   State<GameScreen> createState() => _GameScreenState();
@@ -21,29 +21,48 @@ class _GameScreenState extends State<GameScreen> {
   void initState() {
     super.initState();
     _socketMethods.updateRoomListener(context);
-    _socketMethods.updatePlayersStateListener(context);
-    _socketMethods.pointIncreaseListener(context);
+    _socketMethods.tappedListener(context);
+    _socketMethods.roundOverListener(context);
     _socketMethods.endGameListener(context);
+    _socketMethods.opponentLeftListener(context);
+    _socketMethods.errorOccuredListener(context);
+  }
+
+  @override
+  void dispose() {
+    _socketMethods.dispose();
+    // Leaving this screen (back button or end of game) frees the room.
+    _socketMethods.leaveRoom();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     RoomDataProvider roomDataProvider = Provider.of<RoomDataProvider>(context);
+    final bool myTurn =
+        roomDataProvider.roomData['turn']?['socketID'] ==
+        _socketMethods.socketClient.id;
 
     return Scaffold(
-      body: roomDataProvider.roomData['isJoin']
-          ? const WaitingLobby()
-          : SafeArea(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.start,
-                children: [
-                  const Scoreboard(),
-                  const TicTacToeBoard(),
-                  Text(
-                      '${roomDataProvider.roomData['turn']['nickname']}\'s turn'),
-                ],
+      body:
+          roomDataProvider.roomData['isJoin'] == true
+              ? const WaitingLobby()
+              : SafeArea(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.start,
+                  children: [
+                    const Scoreboard(),
+                    const TicTacToeBoard(),
+                    const SizedBox(height: 12),
+                    Text(
+                      myTurn
+                          ? 'Your turn'
+                          : '${roomDataProvider.roomData['turn']?['nickname'] ?? ''}\'s turn',
+                      style: const TextStyle(fontSize: 18),
+                    ),
+                  ],
+                ),
               ),
-            ),
     );
   }
 }

@@ -4,7 +4,7 @@ import 'package:mp_tictactoe/resources/socket_methods.dart';
 import 'package:provider/provider.dart';
 
 class TicTacToeBoard extends StatefulWidget {
-  const TicTacToeBoard({Key? key}) : super(key: key);
+  const TicTacToeBoard({super.key});
 
   @override
   State<TicTacToeBoard> createState() => _TicTacToeBoardState();
@@ -33,12 +33,10 @@ class _TicTacToeBoardState extends State<TicTacToeBoard> {
     RoomDataProvider roomDataProvider = Provider.of<RoomDataProvider>(context);
 
     return ConstrainedBox(
-      constraints: BoxConstraints(
-        maxHeight: size.height * 0.7,
-        maxWidth: 500,
-      ),
+      constraints: BoxConstraints(maxHeight: size.height * 0.7, maxWidth: 500),
       child: AbsorbPointer(
-        absorbing: roomDataProvider.roomData['turn']['socketID'] !=
+        absorbing:
+            roomDataProvider.roomData['turn']?['socketID'] !=
             _socketMethods.socketClient.id,
         child: GridView.builder(
           itemCount: 9,
@@ -50,9 +48,7 @@ class _TicTacToeBoardState extends State<TicTacToeBoard> {
               onTap: () => tapped(index, roomDataProvider),
               child: Container(
                 decoration: BoxDecoration(
-                  border: Border.all(
-                    color: Colors.white24,
-                  ),
+                  border: Border.all(color: Colors.white24),
                 ),
                 child: Center(
                   child: AnimatedSize(
@@ -60,18 +56,19 @@ class _TicTacToeBoardState extends State<TicTacToeBoard> {
                     child: Text(
                       roomDataProvider.displayElements[index],
                       style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 100,
-                          shadows: [
-                            Shadow(
-                              blurRadius: 40,
-                              color:
-                                  roomDataProvider.displayElements[index] == 'O'
-                                      ? Colors.red
-                                      : Colors.blue,
-                            ),
-                          ]),
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 100,
+                        shadows: [
+                          Shadow(
+                            blurRadius: 40,
+                            color:
+                                roomDataProvider.displayElements[index] == 'O'
+                                    ? Colors.red
+                                    : Colors.blue,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),

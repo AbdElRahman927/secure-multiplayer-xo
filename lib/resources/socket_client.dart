@@ -1,25 +1,42 @@
-import 'package:socket_io_client/socket_io_client.dart' as IO;
+import 'package:flutter/foundation.dart';
+import 'package:socket_io_client/socket_io_client.dart' as io;
+
+/// Address of the game server.
+///
+/// Pass your own with `--dart-define=SERVER_URL=https://your-server.example.com`.
+/// Without it, the app uses the server running on this computer
+/// (`10.0.2.2` is how the Android emulator reaches the host machine).
+String get serverUrl {
+  const fromBuild = String.fromEnvironment('SERVER_URL');
+  if (fromBuild.isNotEmpty) return fromBuild;
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    return 'http://10.0.2.2:3000';
+  }
+  return 'http://localhost:3000';
+}
+
+enum ServerStatus { connecting, connected, disconnected }
 
 class SocketClient {
-  IO.Socket? socket;
+  late final io.Socket socket;
+
+  /// Lets the UI show whether the server can be reached.
+  final ValueNotifier<ServerStatus> status = ValueNotifier(
+    ServerStatus.connecting,
+  );
+
   static SocketClient? _instance;
 
   SocketClient._internal() {
-  socket = IO.io('http://10.0.2.2:3000', <String, dynamic>{
-    'transports': ['websocket'],
-  });
-  socket!.connect();
-
-  // Add this for testing connection
-  socket!.onConnect((_) {
-    print('====Socket connected, sending ping');
-    socket!.emit('ping');
-  });
-
-  socket!.on('pong', (_) {
-    print('=====Received pong from server');
-  });
-}
+    socket = io.io(
+      serverUrl,
+      io.OptionBuilder().setTransports(['websocket']).build(),
+    );
+    socket.onConnect((_) => status.value = ServerStatus.connected);
+    socket.onDisconnect((_) => status.value = ServerStatus.disconnected);
+    socket.onConnectError((_) => status.value = ServerStatus.disconnected);
+    socket.onReconnectAttempt((_) => status.value = ServerStatus.connecting);
+  }
 
   static SocketClient get instance {
     _instance ??= SocketClient._internal();
