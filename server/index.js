@@ -4,6 +4,7 @@ const http = require("http");
 const mongoose = require("mongoose");
 const { Server } = require("socket.io");
 const Room = require("./models/room");
+const { createSecureChannel } = require("./secure");
 const {
   findWinner,
   isBoardFull,
@@ -16,6 +17,21 @@ const DB = process.env.MONGODB_URI;
 if (!DB) {
   console.error("MONGODB_URI is not set. Copy .env.example to .env and fill it in.");
   process.exit(1);
+}
+
+let secure;
+try {
+  secure = createSecureChannel(process.env.MOVE_SECRET_KEY);
+} catch (e) {
+  console.error(`${e.message} Copy .env.example to .env and fill it in.`);
+  process.exit(1);
+}
+// Prints every move as cipher text and plain text. Set LOG_ENCRYPTION=false to hide it.
+const LOG_ENCRYPTION = process.env.LOG_ENCRYPTION !== "false";
+const short = (text, max = 60) => (text.length > max ? `${text.slice(0, max)}...` : text);
+function logCipher(label, message) {
+  console.log(`   ${label.padEnd(12)}: iv=${message.iv} mac=${short(message.mac, 16)}`);
+  console.log(`   ${"".padEnd(12)}  data=${short(message.data)}`);
 }
 
 const app = express();
@@ -52,6 +68,24 @@ function withRoomLock(roomId, task) {
       if (roomQueues.get(roomId) === current) roomQueues.delete(roomId);
     });
   return current;
+}
+
+// Sends a move to both players, encrypted.
+function sendMove(roomId, move) {
+  const message = secure.encrypt(move);
+  io.to(roomId).emit("tapped", message);
+  if (LOG_ENCRYPTION) {
+    const summary = { index: move.index, choice: move.choice, board: move.room.board };
+    const check = secure.decrypt(message);
+    console.log(`\n[secure] Move sent to room ${roomId}`);
+    console.log(`   ${"plain text".padEnd(12)}: ${JSON.stringify(summary)}`);
+    logCipher("cipher text", message);
+    console.log(
+      `   ${"decrypts to".padEnd(12)}: ${JSON.stringify({ index: check.index, choice: check.choice })} ${
+        check.index === move.index && check.choice === move.choice ? "(matches)" : "(MISMATCH)"
+      }`
+    );
+  }
 }
 
 // Ends a room when a player leaves or disconnects, and tells the other player.
@@ -145,7 +179,21 @@ io.on("connection", (socket) => {
     }
   });
 
-  socket.on("tap", async ({ index, roomId } = {}) => {
+  // Moves arrive encrypted: { iv, data, mac }.
+  socket.on("tap", async (message) => {
+    let move;
+    try {
+      move = secure.decrypt(message);
+    } catch (e) {
+      console.warn(`[secure] Rejected a move from ${socket.id}: ${e.message}`);
+      return;
+    }
+    if (LOG_ENCRYPTION) {
+      console.log(`\n[secure] Move received from ${socket.id}`);
+      logCipher("cipher text", message);
+      console.log(`   ${"decrypted".padEnd(12)}: ${JSON.stringify(move)}`);
+    }
+    const { index, roomId } = move ?? {};
     if (!isValidCellIndex(index) || roomId !== socket.data.roomId) return;
     try {
       await withRoomLock(roomId, async () => {
@@ -164,7 +212,7 @@ io.on("connection", (socket) => {
         const roundOver = winnerType !== null || isBoardFull(room.board);
         if (!roundOver) {
           await room.save();
-          io.to(roomId).emit("tapped", { index, choice, room: snapshot(room) });
+          sendMove(roomId, { index, choice, room: snapshot(room) });
           return;
         }
 
@@ -173,7 +221,7 @@ io.on("connection", (socket) => {
           : null;
         if (winner) winner.points += 1;
         // Show everyone the finished board first.
-        io.to(roomId).emit("tapped", { index, choice, room: snapshot(room) });
+        sendMove(roomId, { index, choice, room: snapshot(room) });
 
         if (winner && winner.points >= room.maxRounds) {
           io.to(roomId).emit("endGame", {

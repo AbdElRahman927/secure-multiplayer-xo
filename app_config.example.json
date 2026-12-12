@@ -1,0 +1,4 @@
+{
+  "SERVER_URL": "",
+  "MOVE_SECRET_KEY": "<same 64 hex characters as MOVE_SECRET_KEY in server/.env>"
+}

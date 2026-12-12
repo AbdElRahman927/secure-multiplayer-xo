@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:mp_tictactoe/resources/secure_channel.dart';
 import 'package:socket_io_client/socket_io_client.dart' as io;
 
 /// Address of the game server.
@@ -14,6 +15,17 @@ String get serverUrl {
   }
   return 'http://localhost:3000';
 }
+
+/// Encrypts moves. Null when MOVE_SECRET_KEY was not given at build time.
+/// Pass it with `--dart-define-from-file=app_config.json` (see the README).
+final SecureChannel? moveChannel = () {
+  const key = String.fromEnvironment('MOVE_SECRET_KEY');
+  try {
+    return SecureChannel(key);
+  } on ArgumentError {
+    return null;
+  }
+}();
 
 enum ServerStatus { connecting, connected, disconnected }
 

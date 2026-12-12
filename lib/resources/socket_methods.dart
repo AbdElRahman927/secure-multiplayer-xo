@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:mp_tictactoe/provider/room_data_provider.dart';
 import 'package:mp_tictactoe/resources/socket_client.dart';
@@ -48,10 +50,16 @@ class SocketMethods {
     });
   }
 
+  /// Sends a move encrypted with AES-256-CBC + HMAC (see secure_channel.dart).
   void tapGrid(int index, String roomId, List<String> displayElements) {
-    if (displayElements[index] == '') {
-      _socketClient.emit('tap', {'index': index, 'roomId': roomId});
-    }
+    final channel = moveChannel;
+    if (channel == null || displayElements[index] != '') return;
+    final move = {'index': index, 'roomId': roomId};
+    final message = channel.encrypt(move);
+    debugPrint('[secure] Sending move');
+    debugPrint('   plain text : ${jsonEncode(move)}');
+    debugPrint('   cipher text: ${message['data']}');
+    _socketClient.emit('tap', message);
   }
 
   void leaveRoom() {
@@ -59,6 +67,13 @@ class SocketMethods {
   }
 
   bool _checkConnected(BuildContext context) {
+    if (moveChannel == null) {
+      showSnackBar(
+        context,
+        'Encryption key missing. See the README to set it.',
+      );
+      return false;
+    }
     if (_socketClient.connected) return true;
     showSnackBar(
       context,
@@ -110,12 +125,24 @@ class SocketMethods {
   }
 
   void tappedListener(BuildContext context) {
-    _listen('tapped', (data) {
+    _listen('tapped', (message) {
       if (!context.mounted) return;
+      final dynamic move;
+      try {
+        move = moveChannel!.decrypt(message);
+      } catch (e) {
+        debugPrint('[secure] Ignored a move that failed to decrypt: $e');
+        return;
+      }
+      debugPrint('[secure] Move received');
+      debugPrint('   cipher text: ${message['data']}');
+      debugPrint(
+        '   decrypted  : ${jsonEncode({'index': move['index'], 'choice': move['choice']})}',
+      );
       Provider.of<RoomDataProvider>(
         context,
         listen: false,
-      ).updateRoomData(data['room']);
+      ).updateRoomData(move['room']);
     });
   }
 

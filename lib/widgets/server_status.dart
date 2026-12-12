@@ -8,6 +8,13 @@ class ServerStatusText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (moveChannel == null) {
+      return const Text(
+        'Encryption key missing: run with --dart-define-from-file=app_config.json',
+        style: TextStyle(fontSize: 13, color: Colors.redAccent),
+        textAlign: TextAlign.center,
+      );
+    }
     return ValueListenableBuilder<ServerStatus>(
       valueListenable: SocketClient.instance.status,
       builder: (context, status, _) {
