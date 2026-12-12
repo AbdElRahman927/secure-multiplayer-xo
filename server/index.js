@@ -10,6 +10,9 @@ const {
   isBoardFull,
   isValidCellIndex,
   cleanNickname,
+  describeMove,
+  parseMove,
+  nextStarter,
 } = require("./game");
 
 const port = process.env.PORT || 3000;
@@ -70,20 +73,17 @@ function withRoomLock(roomId, task) {
   return current;
 }
 
-// Sends a move to both players, encrypted.
-function sendMove(roomId, move) {
-  const message = secure.encrypt(move);
+// Sends a move sentence to both players, encrypted.
+function sendMove(roomId, sentence) {
+  const message = secure.encrypt(sentence);
   io.to(roomId).emit("tapped", message);
   if (LOG_ENCRYPTION) {
-    const summary = { index: move.index, choice: move.choice, board: move.room.board };
     const check = secure.decrypt(message);
-    console.log(`\n[secure] Move sent to room ${roomId}`);
-    console.log(`   ${"plain text".padEnd(12)}: ${JSON.stringify(summary)}`);
+    console.log(`\n[secure] Move sent to both players`);
+    console.log(`   ${"plain text".padEnd(12)}: ${sentence}`);
     logCipher("cipher text", message);
     console.log(
-      `   ${"decrypts to".padEnd(12)}: ${JSON.stringify({ index: check.index, choice: check.choice })} ${
-        check.index === move.index && check.choice === move.choice ? "(matches)" : "(MISMATCH)"
-      }`
+      `   ${"decrypts to".padEnd(12)}: ${check} ${check === sentence ? "(matches)" : "(MISMATCH)"}`
     );
   }
 }
@@ -179,22 +179,25 @@ io.on("connection", (socket) => {
     }
   });
 
-  // Moves arrive encrypted: { iv, data, mac }.
+  // Moves arrive encrypted ({ iv, data, mac }); the plain text is a sentence
+  // like "player 1 played X in block 5".
   socket.on("tap", async (message) => {
-    let move;
+    let sentence;
     try {
-      move = secure.decrypt(message);
+      sentence = secure.decrypt(message);
     } catch (e) {
       console.warn(`[secure] Rejected a move from ${socket.id}: ${e.message}`);
       return;
     }
     if (LOG_ENCRYPTION) {
-      console.log(`\n[secure] Move received from ${socket.id}`);
+      console.log(`\n[secure] Move received`);
       logCipher("cipher text", message);
-      console.log(`   ${"decrypted".padEnd(12)}: ${JSON.stringify(move)}`);
+      console.log(`   ${"decrypted".padEnd(12)}: ${sentence}`);
     }
-    const { index, roomId } = move ?? {};
-    if (!isValidCellIndex(index) || roomId !== socket.data.roomId) return;
+    const move = parseMove(sentence);
+    const roomId = socket.data.roomId;
+    if (!move || !isValidCellIndex(move.index) || !roomId) return;
+    const { index } = move;
     try {
       await withRoomLock(roomId, async () => {
         const room = await Room.findById(roomId);
@@ -202,17 +205,24 @@ io.on("connection", (socket) => {
         if (!room || room.isJoin) return;
         if (room.turn?.socketID !== socket.id) return;
         if (room.board[index] !== "") return;
-
+        // The sentence must describe the player who is really moving.
+        const playerIndex = room.turnIndex;
         const choice = room.turn.playerType; // X or O
+        if (move.playerNumber !== playerIndex + 1 || move.letter !== choice) {
+          console.warn(`[secure] Move does not match the player: "${sentence}"`);
+          return;
+        }
+
         room.board.set(index, choice);
-        room.turnIndex = room.turnIndex === 0 ? 1 : 0;
+        room.turnIndex = playerIndex === 0 ? 1 : 0;
         room.turn = room.players[room.turnIndex];
+        const played = describeMove(playerIndex + 1, choice, index);
 
         const winnerType = findWinner(room.board);
         const roundOver = winnerType !== null || isBoardFull(room.board);
         if (!roundOver) {
           await room.save();
-          sendMove(roomId, { index, choice, room: snapshot(room) });
+          sendMove(roomId, played);
           return;
         }
 
@@ -221,7 +231,7 @@ io.on("connection", (socket) => {
           : null;
         if (winner) winner.points += 1;
         // Show everyone the finished board first.
-        sendMove(roomId, { index, choice, room: snapshot(room) });
+        sendMove(roomId, played);
 
         if (winner && winner.points >= room.maxRounds) {
           io.to(roomId).emit("endGame", {
@@ -236,7 +246,11 @@ io.on("connection", (socket) => {
           return;
         }
 
-        // Start the next round with an empty board.
+        // Start the next round with an empty board. The loser plays first.
+        const winnerIndex = winner ? room.players.indexOf(winner) : null;
+        room.starterIndex = nextStarter(room.starterIndex, winnerIndex);
+        room.turnIndex = room.starterIndex;
+        room.turn = room.players[room.turnIndex];
         room.board = Array(9).fill("");
         room.currentRound += 1;
         await room.save();

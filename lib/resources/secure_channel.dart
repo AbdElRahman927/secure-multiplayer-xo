@@ -6,6 +6,8 @@ import 'package:pointycastle/export.dart';
 
 /// Encrypts and decrypts game moves sent between the app and the server.
 ///
+/// The plain text is a sentence such as "player 1 played X in block 5".
+///
 /// AES-256-CBC  : hides the move (a new random 16-byte IV for every message)
 /// HMAC-SHA256  : proves the message was not changed on the way (encrypt-then-MAC)
 ///
@@ -33,10 +35,10 @@ class SecureChannel {
     );
   }
 
-  /// Encrypts any JSON value. [iv] is only passed in by tests.
-  Map<String, String> encrypt(Object? value, {Uint8List? iv}) {
+  /// Encrypts a text message. [iv] is only passed in by tests.
+  Map<String, String> encrypt(String text, {Uint8List? iv}) {
     iv ??= _randomBytes(_ivLength);
-    final plain = Uint8List.fromList(utf8.encode(jsonEncode(value)));
+    final plain = Uint8List.fromList(utf8.encode(text));
     final data = _aes(forEncryption: true, iv: iv, input: plain);
     return {
       'iv': base64.encode(iv),
@@ -46,7 +48,7 @@ class SecureChannel {
   }
 
   /// Checks the HMAC, then decrypts. Throws if the message was tampered with.
-  dynamic decrypt(Object? message) {
+  String decrypt(Object? message) {
     if (message is! Map) {
       throw const FormatException('Not an encrypted message.');
     }
@@ -58,7 +60,7 @@ class SecureChannel {
       throw const FormatException('Message failed the integrity check.');
     }
     final plain = _aes(forEncryption: false, iv: iv, input: data);
-    return jsonDecode(utf8.decode(plain));
+    return utf8.decode(plain);
   }
 
   Uint8List _aes({

@@ -35,4 +35,38 @@ function cleanNickname(nickname) {
     .slice(0, 20);
 }
 
-module.exports = { findWinner, isBoardFull, isValidCellIndex, cleanNickname };
+// Moves travel as plain sentences (before encryption), e.g. "player 1 played X in block 5".
+// Player 1 is X and player 2 is O; blocks are numbered 1-9, row by row.
+function describeMove(playerNumber, letter, index) {
+  return `player ${playerNumber} played ${letter} in block ${index + 1}`;
+}
+
+/** Reads a move sentence back. Returns null if it is not one. */
+function parseMove(text) {
+  const match = /^player ([12]) played ([XO]) in block ([1-9])$/.exec(String(text).trim());
+  if (!match) return null;
+  return {
+    playerNumber: Number(match[1]),
+    letter: match[2],
+    index: Number(match[3]) - 1,
+  };
+}
+
+/**
+ * Who starts the next round (0 = player 1, 1 = player 2).
+ * The loser starts; after a draw, the player who went second this round starts.
+ */
+function nextStarter(starterIndex, winnerIndex) {
+  if (winnerIndex === 0 || winnerIndex === 1) return 1 - winnerIndex;
+  return 1 - starterIndex;
+}
+
+module.exports = {
+  findWinner,
+  isBoardFull,
+  isValidCellIndex,
+  cleanNickname,
+  describeMove,
+  parseMove,
+  nextStarter,
+};

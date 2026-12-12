@@ -20,11 +20,7 @@ class _TicTacToeBoardState extends State<TicTacToeBoard> {
   }
 
   void tapped(int index, RoomDataProvider roomDataProvider) {
-    _socketMethods.tapGrid(
-      index,
-      roomDataProvider.roomData['_id'],
-      roomDataProvider.displayElements,
-    );
+    _socketMethods.tapGrid(index, roomDataProvider);
   }
 
   @override

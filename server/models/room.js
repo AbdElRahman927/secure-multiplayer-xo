@@ -26,6 +26,12 @@ const roomSchema = new mongoose.Schema({
     type: Number,
     default: 0,
   },
+  // Who started the current round (0 = player 1, 1 = player 2).
+  // Player 1 starts the first round; after that the loser starts.
+  starterIndex: {
+    type: Number,
+    default: 0,
+  },
   // The 9 cells of the board, row by row: "", "X" or "O".
   board: {
     type: [String],

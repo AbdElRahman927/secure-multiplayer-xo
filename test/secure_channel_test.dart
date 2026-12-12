@@ -2,17 +2,18 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mp_tictactoe/models/move.dart';
 import 'package:mp_tictactoe/resources/secure_channel.dart';
 
 // Shared with server/test/secure.test.js: both sides must produce exactly
 // this message, which proves Dart and Node agree.
 const key = '000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
 final iv = Uint8List.fromList([for (var i = 0xa0; i <= 0xaf; i++) i]);
-const move = {'index': 4, 'roomId': '65a1b2c3d4e5f60718293a4b'};
+const move = 'player 1 played X in block 5';
 const vector = {
   'iv': 'oKGio6SlpqeoqaqrrK2urw==',
-  'data': 'O/WW6T45KIniImY+DqK49e6XgpvLo7vXeGalZIKjDs5sCJslCKlNJS0SC1k4w8ZD',
-  'mac': 'l5aYn+LAdofRd5iRtMlLUglrhsvR/PWcuLbFq6yKyJ4=',
+  'data': 'gUbcOHpK5zwTkpvZvl3Nd+IDU7nP+2NSRyWZP8qD5GE=',
+  'mac': 'ntk8HwYK1f2omx4Vl2hCbI4dYLKvYnuknyiiXzHod4c=',
 };
 
 void main() {
@@ -47,5 +48,14 @@ void main() {
 
   test('rejects a bad key', () {
     expect(() => SecureChannel('too-short'), throwsArgumentError);
+  });
+
+  test('moves are written and read as sentences', () {
+    const m = Move(playerNumber: 1, letter: 'X', index: 7);
+    expect(m.toSentence(), 'player 1 played X in block 8');
+    final back = Move.tryParse('player 2 played O in block 1')!;
+    expect([back.playerNumber, back.letter, back.index], [2, 'O', 0]);
+    expect(Move.tryParse('player 3 played X in block 8'), isNull);
+    expect(Move.tryParse('player 1 played X in block 0'), isNull);
   });
 }

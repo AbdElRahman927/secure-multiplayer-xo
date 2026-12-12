@@ -1,5 +1,7 @@
 // Encrypts and decrypts game moves sent between the app and the server.
 //
+// The plain text is a sentence such as "player 1 played X in block 5".
+//
 // AES-256-CBC  : hides the move (a new random 16-byte IV for every message)
 // HMAC-SHA256  : proves the message was not changed on the way (encrypt-then-MAC)
 //
@@ -27,9 +29,9 @@ function createSecureChannel(secretHex) {
   const mac = (iv, data) =>
     crypto.createHmac("sha256", macKey).update(iv).update(data).digest();
 
-  /** Encrypts any JSON value. `iv` is only passed in by tests. */
-  function encrypt(value, iv = crypto.randomBytes(IV_LENGTH)) {
-    const plain = Buffer.from(JSON.stringify(value), "utf8");
+  /** Encrypts a text message. `iv` is only passed in by tests. */
+  function encrypt(text, iv = crypto.randomBytes(IV_LENGTH)) {
+    const plain = Buffer.from(String(text), "utf8");
     const cipher = crypto.createCipheriv(ALGORITHM, encKey, iv);
     const data = Buffer.concat([cipher.update(plain), cipher.final()]); // PKCS7 padding
     return {
@@ -55,7 +57,7 @@ function createSecureChannel(secretHex) {
     }
     const decipher = crypto.createDecipheriv(ALGORITHM, encKey, iv);
     const plain = Buffer.concat([decipher.update(data), decipher.final()]);
-    return JSON.parse(plain.toString("utf8"));
+    return plain.toString("utf8");
   }
 
   return { encrypt, decrypt };

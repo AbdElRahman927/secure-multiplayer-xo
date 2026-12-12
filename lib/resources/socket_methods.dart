@@ -1,6 +1,5 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
+import 'package:mp_tictactoe/models/move.dart';
 import 'package:mp_tictactoe/provider/room_data_provider.dart';
 import 'package:mp_tictactoe/resources/socket_client.dart';
 import 'package:mp_tictactoe/screens/game_screen.dart';
@@ -51,13 +50,21 @@ class SocketMethods {
   }
 
   /// Sends a move encrypted with AES-256-CBC + HMAC (see secure_channel.dart).
-  void tapGrid(int index, String roomId, List<String> displayElements) {
+  /// The plain text is a sentence like "player 1 played X in block 5".
+  void tapGrid(int index, RoomDataProvider room) {
     final channel = moveChannel;
-    if (channel == null || displayElements[index] != '') return;
-    final move = {'index': index, 'roomId': roomId};
-    final message = channel.encrypt(move);
+    if (channel == null || room.displayElements[index] != '') return;
+    final me =
+        room.player1.socketID == _socketClient.id ? room.player1 : room.player2;
+    final move = Move(
+      playerNumber: me == room.player1 ? 1 : 2,
+      letter: me.playerType,
+      index: index,
+    );
+    final sentence = move.toSentence();
+    final message = channel.encrypt(sentence);
     debugPrint('[secure] Sending move');
-    debugPrint('   plain text : ${jsonEncode(move)}');
+    debugPrint('   plain text : $sentence');
     debugPrint('   cipher text: ${message['data']}');
     _socketClient.emit('tap', message);
   }
@@ -127,22 +134,19 @@ class SocketMethods {
   void tappedListener(BuildContext context) {
     _listen('tapped', (message) {
       if (!context.mounted) return;
-      final dynamic move;
+      final String sentence;
       try {
-        move = moveChannel!.decrypt(message);
+        sentence = moveChannel!.decrypt(message);
       } catch (e) {
         debugPrint('[secure] Ignored a move that failed to decrypt: $e');
         return;
       }
       debugPrint('[secure] Move received');
       debugPrint('   cipher text: ${message['data']}');
-      debugPrint(
-        '   decrypted  : ${jsonEncode({'index': move['index'], 'choice': move['choice']})}',
-      );
-      Provider.of<RoomDataProvider>(
-        context,
-        listen: false,
-      ).updateRoomData(move['room']);
+      debugPrint('   decrypted  : $sentence');
+      final move = Move.tryParse(sentence);
+      if (move == null) return;
+      Provider.of<RoomDataProvider>(context, listen: false).applyMove(move);
     });
   }
 
@@ -150,14 +154,12 @@ class SocketMethods {
     _listen('roundOver', (data) async {
       if (!context.mounted) return;
       final winner = data['winner'];
+      final provider = Provider.of<RoomDataProvider>(context, listen: false);
       // Leave the finished board on screen for a moment before clearing it.
+      provider.queueNextRound(data['room']);
       await Future.delayed(const Duration(milliseconds: 600));
       if (!context.mounted) return;
-      final provider = Provider.of<RoomDataProvider>(context, listen: false);
-      // A move of the next round may already have arrived; don't overwrite it.
-      if (provider.currentRound < data['room']['currentRound']) {
-        provider.updateRoomData(data['room']);
-      }
+      provider.startQueuedRound();
       showGameDialog(context, winner == null ? 'Draw!' : '$winner won!');
     });
   }
