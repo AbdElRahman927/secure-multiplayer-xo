@@ -1,11 +1,11 @@
 {
-    "name": "tic_tac_toe_nodejs",
-    "short_name": "tic_tac_toe_nodejs",
+    "name": "Multiplayer Tic-Tac-Toe",
+    "short_name": "Tic-Tac-Toe",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "Real-time multiplayer tic-tac-toe with encrypted moves (Flutter, Node.js, Socket.IO, MongoDB)",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
