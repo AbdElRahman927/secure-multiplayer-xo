@@ -146,6 +146,30 @@ flutter run --dart-define-from-file=app_config.json
 ```
 Open the app twice (two browser tabs, or a phone and an emulator). Create a room in one, then join with the room ID in the other.
 
+## Playing over the internet (free, from your own PC)
+
+The server also hosts the web version of the game, and the web version connects back to whatever address it was opened from. So one public link is all players need, with nothing to install. [Cloudflare quick tunnels](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/) give that link for free, with no account.
+
+**Once:** install `cloudflared` (Windows: `winget install Cloudflare.cloudflared`), then build the web app:
+```bash
+flutter build web --release --dart-define-from-file=app_config.json
+```
+
+**Each time you want to play**, in two terminals:
+```bash
+cd server && npm start
+```
+```bash
+cloudflared tunnel --url http://localhost:3000
+```
+`cloudflared` prints an address like `https://some-random-words.trycloudflare.com`. Send it to your friends and open it yourself; it works on phones and computers.
+
+Good to know:
+- It works only while your PC and both terminals are running.
+- The address is new every time you start the tunnel (the web app picks it up on its own; no rebuild needed).
+- Quick tunnels are meant for testing and demos, with no uptime guarantee.
+- After changing the Flutter code, run `flutter build web` again and restart the server.
+
 ## Tests
 ```bash
 cd server && npm test     # game rules + encryption

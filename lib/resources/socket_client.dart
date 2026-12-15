@@ -5,11 +5,24 @@ import 'package:socket_io_client/socket_io_client.dart' as io;
 /// Address of the game server.
 ///
 /// Pass your own with `--dart-define=SERVER_URL=https://your-server.example.com`.
-/// Without it, the app uses the server running on this computer
-/// (`10.0.2.2` is how the Android emulator reaches the host machine).
+/// Without it:
+/// - the web app connects back to the address it was opened from, because the
+///   Node server hosts the web app itself (this is what makes a tunnel link work);
+/// - during `flutter run -d chrome` (a localhost page on another port) and on
+///   desktop it uses the server on this computer;
+/// - on the Android emulator it uses `10.0.2.2`, the emulator's name for the host.
 String get serverUrl {
   const fromBuild = String.fromEnvironment('SERVER_URL');
   if (fromBuild.isNotEmpty) return fromBuild;
+  if (kIsWeb) {
+    final page = Uri.base;
+    final isDevServer =
+        (page.host == 'localhost' || page.host == '127.0.0.1') &&
+        page.port != 3000;
+    if (!isDevServer && page.hasScheme && page.scheme.startsWith('http')) {
+      return page.origin;
+    }
+  }
   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
     return 'http://10.0.2.2:3000';
   }

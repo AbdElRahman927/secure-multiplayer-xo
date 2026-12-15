@@ -1,6 +1,8 @@
 // importing modules
 const express = require("express");
+const fs = require("fs");
 const http = require("http");
+const path = require("path");
 const mongoose = require("mongoose");
 const { Server } = require("socket.io");
 const Room = require("./models/room");
@@ -40,10 +42,19 @@ function logCipher(label, message) {
 const app = express();
 app.use(express.json());
 
-// Simple endpoints so a browser or the host's health check can see the server is up.
-app.get("/", (req, res) => {
-  res.send("Tic-tac-toe server is running.");
-});
+// If the Flutter web app has been built (flutter build web), serve it too, so one
+// address gives players both the game page and the live connection.
+const WEB_DIR = path.resolve(__dirname, process.env.WEB_DIR || "../build/web");
+const hasWebApp = fs.existsSync(path.join(WEB_DIR, "index.html"));
+if (hasWebApp) {
+  app.use(express.static(WEB_DIR));
+} else {
+  app.get("/", (req, res) => {
+    res.send("Tic-tac-toe server is running. Build the web app to play here.");
+  });
+}
+
+// Simple endpoint so a browser or the host's health check can see the server is up.
 app.get("/health", (req, res) => {
   res.json({ status: "ok", database: mongoose.connection.readyState === 1 });
 });
@@ -284,4 +295,9 @@ mongoose
 
 server.listen(port, "0.0.0.0", () => {
   console.log(`Server started and running on port ${port}`);
+  if (hasWebApp) {
+    console.log(`Web game: http://localhost:${port} (share it with: cloudflared tunnel --url http://localhost:${port})`);
+  } else {
+    console.log("Web game not built yet; run flutter build web to serve it from here.");
+  }
 });
