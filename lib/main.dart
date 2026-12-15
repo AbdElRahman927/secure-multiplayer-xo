@@ -19,7 +19,7 @@ class MyApp extends StatelessWidget {
     return ChangeNotifierProvider(
       create: (context) => RoomDataProvider(),
       child: MaterialApp(
-        title: 'Multiplayer Tic-Tac-Toe',
+        title: 'Secure Multiplayer XO',
         theme: ThemeData.dark().copyWith(scaffoldBackgroundColor: bgColor),
         routes: {
           MainMenuScreen.routeName: (context) => const MainMenuScreen(),

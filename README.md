@@ -10,6 +10,21 @@ Made for a **Distributed Systems** course. The assignment: *two clients play Tic
 > The git history keeps the tutorial's original commits first, so you can see exactly what I changed on top.
 > See [What I added](#what-i-added) for my own work.
 
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/menu.png" width="200" alt="Main menu with server status"><br><sub>Main menu</sub></td>
+    <td align="center"><img src="docs/screenshots/lobby.png" width="200" alt="Waiting room showing the room ID"><br><sub>Waiting room</sub></td>
+    <td align="center"><img src="docs/screenshots/join.png" width="200" alt="Join room screen"><br><sub>Joining with the room ID</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/game-player1.png" width="200" alt="Player 1 view: your turn"><br><sub>Player 1 (X): "Your turn"</sub></td>
+    <td align="center"><img src="docs/screenshots/game-player2.png" width="200" alt="Player 2 view: Ali's turn"><br><sub>Player 2 (O), same moment</sub></td>
+    <td align="center"><img src="docs/screenshots/round-won.png" width="200" alt="Round won dialog; score 1-0; loser starts"><br><sub>Round won: score 1-0, and the loser starts next</sub></td>
+  </tr>
+</table>
+
 ## Quick start
 
 **Just want to play?** You don't need this repo. Open the link the host sends you, on a phone or a computer.
@@ -79,6 +94,10 @@ Player 1 (X) starts the first round. After that, **the player who lost starts th
 - The server address is set at build time, so the same app can run against a local or a hosted server.
 - Tests on both sides, including a shared test vector: the Dart app and the Node server must produce **exactly the same encrypted bytes** for the same input, which proves they are compatible.
 
+### 6. Easy to run and to share
+- `npm run setup` creates both config files with one matching secret key.
+- The Node server also serves the web version of the game, and the web app connects back to the address it was opened from. With a free Cloudflare tunnel, one link lets anyone play from a phone or computer (see [Playing over the internet](#playing-over-the-internet-free-from-your-own-pc)).
+
 ---
 
 ## How a move travels
@@ -98,7 +117,7 @@ Player 1 (X) starts the first round. After that, **the player who lost starts th
                                        emit "tapped" {iv, data, mac}       place X or O on the board
 ```
 
-A note on the security: the app and the server share one key, and that key is built into the app, so this shows *how* encryption and message checks work rather than protecting against someone who takes the app apart. On the internet, the hosted server also uses HTTPS/WSS (TLS), which is what protects the connection in practice.
+A note on the security: the app and the server share one key, and that key is built into the app, so this shows *how* encryption and message checks work rather than protecting against someone who takes the app apart. When the game is shared over the internet through a Cloudflare tunnel, the link uses HTTPS/WSS (TLS), which is what protects the connection in practice.
 
 ---
 
@@ -129,6 +148,7 @@ server/
   scripts/setup.js                npm run setup: creates .env and app_config.json
   test/                           server tests
 test/                             app tests
+docs/screenshots/                 README images
 ```
 
 ---
@@ -214,3 +234,9 @@ Good to know:
 cd server && npm test     # game rules + encryption
 flutter test              # encryption + move sentences
 ```
+
+## Credit and license
+
+- Original tutorial and code: [Rivaan Ranawat](https://github.com/RivaanRanawat), [flutter-multiplayer-tictactoe](https://github.com/RivaanRanawat/flutter-multiplayer-tictactoe) ([video](https://youtu.be/Aut-wfXacXg)).
+- The changes listed in [What I added](#what-i-added) are my own work, built on top of it for my Distributed Systems course.
+- The original repository has no license, so this repository doesn't add one either. The tutorial's code remains its author's. If you want to reuse something here, please credit both and check with the original author for the tutorial parts.

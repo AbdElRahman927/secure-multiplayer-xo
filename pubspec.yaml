@@ -1,5 +1,5 @@
 name: mp_tictactoe
-description: A new Flutter project.
+description: Real-time multiplayer tic-tac-toe with AES-256-CBC + HMAC encrypted moves (Flutter app).
 
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.

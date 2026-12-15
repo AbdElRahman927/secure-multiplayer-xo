@@ -1,6 +1,6 @@
 {
-    "name": "Multiplayer Tic-Tac-Toe",
-    "short_name": "Tic-Tac-Toe",
+    "name": "Secure Multiplayer XO",
+    "short_name": "Secure XO",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
