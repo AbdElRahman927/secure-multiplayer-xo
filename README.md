@@ -10,6 +10,26 @@ Made for a **Distributed Systems** course. The assignment: *two clients play Tic
 > The git history keeps the tutorial's original commits first, so you can see exactly what I changed on top.
 > See [What I added](#what-i-added) for my own work.
 
+## Quick start
+
+**Just want to play?** You don't need this repo. Open the link the host sends you, on a phone or a computer.
+
+**Want to run your own copy?** You need [Flutter](https://docs.flutter.dev/get-started/install) 3.38+, [Node.js](https://nodejs.org) 20.19+ and a free [MongoDB Atlas](#setting-up-mongodb-atlas) database. Then:
+
+```bash
+git clone https://github.com/AbdElRahman927/secure-multiplayer-xo.git
+cd secure-multiplayer-xo/server
+npm install
+npm run setup          # creates server/.env and app_config.json with a matching secret key
+# paste your MongoDB connection string into server/.env (MONGODB_URI=...)
+cd ..
+flutter pub get
+flutter build web --release --dart-define-from-file=app_config.json
+cd server
+npm start              # then open http://localhost:3000 in two tabs
+```
+To let friends join over the internet, see [Playing over the internet](#playing-over-the-internet-free-from-your-own-pc).
+
 ---
 
 ## What I added
@@ -106,45 +126,64 @@ server/
   secure.js                       AES-256-CBC + HMAC (server side)
   game.js                         rules: winner, draw, move sentences, who starts
   models/                         Room and Player (MongoDB)
+  scripts/setup.js                npm run setup: creates .env and app_config.json
   test/                           server tests
 test/                             app tests
 ```
 
 ---
 
+## Setting up MongoDB Atlas
+
+The server keeps its rooms in MongoDB. A free Atlas cluster is enough:
+
+1. Sign up at [mongodb.com/cloud/atlas](https://www.mongodb.com/cloud/atlas) and create a **free (M0)** cluster.
+2. **Database Access → Add New Database User.** Choose a username and a password, and keep the password somewhere safe. Avoid `@ : / ? # %` in it, or URL-encode them.
+3. **Network Access → Add IP Address.** Add your own IP. If the server will run somewhere with changing addresses (for example a cloud host), use **Allow Access from Anywhere** (`0.0.0.0/0`); the username and password still protect the database.
+4. **Database → Connect → Drivers.** Copy the connection string. It looks like:
+   ```
+   mongodb+srv://<user>:<password>@<cluster>.xxxxx.mongodb.net/?retryWrites=true&w=majority&appName=<cluster>
+   ```
+5. Put your password in place of `<password>`, and add the database name `tictactoe` right after `.mongodb.net/` (before the `?`). Paste the result into `server/.env` as `MONGODB_URI=...`.
+
+Never commit `server/.env` or `app_config.json`: they hold your password and key, and `.gitignore` already leaves them out.
+
 ## Running it locally
 
-**You need:** Flutter 3.38+, Node.js 20.19+, and a free [MongoDB Atlas](https://www.mongodb.com/cloud/atlas) cluster.
+1. **Install and set up the server**
+   ```bash
+   cd server
+   npm install
+   npm run setup
+   ```
+   `npm run setup` creates `server/.env` and `app_config.json`, and makes one secret key for encrypting moves that both use. It is safe to run again: it keeps your values and only puts the two files back in step if their keys differ. Fill in `MONGODB_URI` in `server/.env` (see [above](#setting-up-mongodb-atlas)).
 
-**1. Server**
-```bash
-cd server
-npm install
-cp .env.example .env
-```
-Fill in `server/.env`:
-- `MONGODB_URI`: your Atlas connection string, with `/tictactoe` before the `?`.
-- `MOVE_SECRET_KEY`: 64 hex characters. Make one with:
-  ```bash
-  node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
-  ```
+   Other settings in `server/.env`: `PORT` (default 3000) and `LOG_ENCRYPTION` (`true` prints every move as plain text and cipher text).
 
-Then start it:
-```bash
-npm start        # or: npm run dev   (restarts on changes)
-```
-You should see `Connection successful!`.
+2. **Start the server**
+   ```bash
+   npm start        # or: npm run dev   (restarts on changes)
+   ```
+   You should see `Connection successful!`.
 
-**2. App**
-```bash
-cp app_config.example.json app_config.json
-```
-Put the **same** `MOVE_SECRET_KEY` in `app_config.json`. Leave `SERVER_URL` empty to use your own computer: `localhost:3000`, or `10.0.2.2:3000` from the Android emulator. Then run:
-```bash
-flutter pub get
-flutter run --dart-define-from-file=app_config.json
-```
-Open the app twice (two browser tabs, or a phone and an emulator). Create a room in one, then join with the room ID in the other.
+3. **Run the app.** Either way, open it twice (two browser tabs, or a phone and an emulator), create a room in one, and join with the room ID in the other.
+   - **Web, served by the Node server:** build once, then open http://localhost:3000.
+     ```bash
+     flutter pub get
+     flutter build web --release --dart-define-from-file=app_config.json
+     ```
+     Restart the server after building, so it finds the new files.
+   - **While developing** (hot reload; Chrome, Android emulator or a desktop):
+     ```bash
+     flutter run --dart-define-from-file=app_config.json
+     ```
+     With `SERVER_URL` empty in `app_config.json`, the app uses the server on your computer (`10.0.2.2:3000` from the Android emulator). For a phone on the same Wi-Fi, set `SERVER_URL` to `http://<your PC's local IP>:3000`.
+
+**Common problems**
+- *Server says `MONGODB_URI is not set` or `MOVE_SECRET_KEY must be 64 hex characters`:* run `npm run setup` and fill in `MONGODB_URI`.
+- *Server can't connect to MongoDB:* check the password in the link, the `/tictactoe` part, and that your IP is in Atlas **Network Access**.
+- *The app says the encryption key is missing:* you started it without `--dart-define-from-file=app_config.json`.
+- *Moves are ignored and the server prints `[secure] Rejected a move`:* the app was built with a different key. Run `npm run setup`, then rebuild the app.
 
 ## Playing over the internet (free, from your own PC)
 
